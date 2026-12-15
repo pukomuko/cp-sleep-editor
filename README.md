@@ -1,0 +1,53 @@
+# CrossPoint sleep wallpaper editor
+
+Prepares sleep wallpapers for small CrossPoint readers (EEGO A4, Metalio, Xteink X3/X4/X4 Pro, BOOX Picco).
+
+**Use it online:** https://pukomuko.github.io/cp-sleep-editor/
+
+`index.html` is a single file that runs entirely in the browser: no server, no uploads, no dependencies.
+Open it directly (double-click), or serve it locally with `python3 -m http.server`.
+Pushing to `main` republishes the GitHub Pages site.
+
+Open an image (or drag & drop / paste) → crop → adjust levels → export a BMP → copy it to `/sleep` on the SD card.
+
+## Target format (checked against CrossPoint source, Dec 2026)
+
+- **Screen** (EEGO A4): 552 × 768 portrait (UC8279C panel, 768×552 native, rotated). Other devices: see below.
+- **Greys**: the firmware draws images with **4 levels** (2 bpp: black, dark, light, white).
+  On the A4 these show as roughly 0 / 87 / 168 / 255. More greys in a file are dithered down by the reader.
+- **Sleep images**: `.bmp` only (PNG is only used for `sleep-overlay.png`). They're picked at random from
+  `/sleep` (or `/.sleep`); `/sleep.bmp` on the card root wins over both.
+- BMP decoder accepts 1, 2, 4, 8, 24, 32 bpp, uncompressed, top-down or bottom-up.
+- **"Screen-ready" fast path** (`SleepActivity::renderCustomSleepBmp`): if the BMP is exactly the screen size
+  *and* every palette entry is within ±21 of 0/85/170/255, it's drawn as-is with no scaling or dithering.
+  Anything else is scaled, cropped/fitted (per the cover-mode setting), dithered on the device and cached.
+
+So the tool does the dithering itself and writes a BMP at the screen size with a 4-entry palette (0, 85, 170, 255).
+Always 4-bit (~190–210 KB): 4 greys fit in 4 bits, and unlike 2-bit BMP every OS can open it. The file is named after the source image.
+
+## Devices (picker in the header, EEGO A4 is the default)
+
+All of these draw sleep images with 4 greys in CrossPoint 2.1.0; only the size and the panel's real greys differ.
+
+| Device | Portrait size | Middle greys on the panel | Source |
+|---|---|---|---|
+| EEGO A4 | 552 × 768 | 87 / 168 | UC8279C, measured |
+| Metalio E-Ink 4 | 480 × 800 | 85 / 170 | SSD1677, not measured |
+| Xteink X3 | 528 × 792 | 85 / 170 | UC8253 / UC8279, not measured |
+| Xteink X4 | 480 × 800 | 85 / 170 | SSD1677 (newer UC8179 batches 60/179, UC8279 43/125) |
+| Xteink X4 Pro | 480 × 800 | 89 / 204 | SSD1677, measured (UC8179/UC8279 batches as above) |
+| BOOX Picco | 480 × 800 | 92 / 199 | SSD2677, measured |
+
+The file always uses 0/85/170/255; the middle greys only change the preview.
+
+## Features
+- Device picker: sets the export size and the preview greys. Switching keeps the frame's centre.
+- Crop frame locked to the screen ratio: move, resize from corners, scroll to zoom, draw a new frame,
+  Fill / Fit / Centre, rotate and mirror. The frame can go past the image edge (white or black padding).
+- Levels (black point, white point, midtones) with a histogram of the cropped area, plus Auto.
+  Pulling the white point down removes faint watermarks.
+- Contrast, sharpen, despeckle (median), invert.
+- Retouch brush (white/black) painted on the screen preview; strokes live in source space, so they follow later crops.
+- Dithering: Atkinson (same as the firmware), Floyd–Steinberg, ordered (Bayer 8×8), none.
+- Preview uses the chosen panel's grey levels; 1:1 zoom.
+- Export: one Download BMP button; the line above it shows the file name, size and KB.
