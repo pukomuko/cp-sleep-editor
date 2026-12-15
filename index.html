@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EEGO A4 sleep wallpaper</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #fff; --ink: #1b1b1a; --muted: #6b6a66; --line: #d9d7d0;
+    --accent: #b4441c; --dark: #2a2a28;
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 650; }
+  header .spec { color: var(--muted); font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
+  header .grow { flex: 1; }
+  button, select, input[type=text] {
+    font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    border-radius: 7px; padding: 5px 10px;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: #aaa; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:disabled { opacity: .45; cursor: default; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1fr) 300px; gap: 12px; padding: 12px; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .pane > .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); }
+  .pane > .bar .label { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+  .pane > .bar { gap: 5px; }
+  .pane > .bar button, .pane > .bar select { padding: 4px 8px; font-size: 13px; }
+  .pane > .bar button.icon { padding: 4px 7px; min-width: 30px; font-size: 15px; line-height: 1.15; }
+  .pane > .foot { padding: 6px 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; min-height: 30px; }
+  #cropWrap { flex: 1; min-height: 0; position: relative; background: #3a3a38; }
+  #cropCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #drop { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #ddd; text-align: center; pointer-events: none; }
+  #drop.hidden { display: none; }
+  #drop b { font-size: 16px; color: #fff; }
+  #outWrap { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 18px; background: #e9e7e1; position: relative; }
+  #outCanvas { max-width: 100%; max-height: 100%; width: auto; height: auto; image-rendering: pixelated; box-shadow: 0 0 0 8px #1b1b1a, 0 0 0 9px #000; border-radius: 1px; background: #fff; touch-action: none; }
+  #outWrap.actual { align-items: flex-start; justify-content: flex-start; }
+  #outWrap.actual #outCanvas { height: var(--oh); width: var(--ow); max-width: none; max-height: none; margin: auto; }
+  .devicePick { position: relative; }
+  .devicePick select { appearance: none; -webkit-appearance: none; font-size: 15px; font-weight: 500; min-width: 300px;
+    padding: 8px 38px 8px 14px; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--panel); cursor: pointer; }
+  .devicePick::after { content: ""; position: absolute; right: 15px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
+    border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: rotate(45deg); pointer-events: none; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } main > section.pane { height: 80vh; } aside.pane { overflow: visible; } }
+  #outWrap.brush #outCanvas { cursor: none; }
+  #brushRing { position: absolute; border: 1.5px solid var(--accent); border-radius: 50%; pointer-events: none; display: none; box-shadow: 0 0 0 1px rgba(255,255,255,.8); }
+  aside.pane { overflow-y: auto; }
+  .group { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .group h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .group h3 button { font-size: 11px; padding: 2px 7px; text-transform: none; letter-spacing: 0; }
+  .row { display: grid; grid-template-columns: 82px 1fr 40px; align-items: center; gap: 6px; margin: 4px 0; font-size: 13px; }
+  .row output { text-align: right; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .row input[type=range] { width: 100%; accent-color: var(--ink); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { padding: 3px 8px; font-size: 12px; }
+  #hist { width: 100%; height: 86px; display: block; background: #f1f0ec; border-radius: 5px; cursor: ew-resize; touch-action: none; }
+  .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 4px 0; }
+  #saveAs { display: flex; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); margin: 0 0 8px; white-space: nowrap; }
+  #saveAs .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+  #saveAs .meta { flex: none; }
+  .exportBtns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .warn { color: var(--accent); }
+  input[type=file] { display: none; }
+  .about a { color: var(--ink); }
+  .group.about { border-bottom: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sleep wallpaper</h1>
+  <span class="devicePick"><select id="deviceSel" autocomplete="off" title="Reader to prepare the wallpaper for">
+    <option value="eego" selected>EEGO A4 · 552 × 768</option>
+    <option value="metalio">Metalio E-Ink 4 · 480 × 800</option>
+    <option value="x3">Xteink X3 · 528 × 792</option>
+    <option value="x4">Xteink X4 · 480 × 800</option>
+    <option value="x4pro">Xteink X4 Pro · 480 × 800</option>
+    <option value="picco">BOOX Picco · 480 × 800</option>
+  </select></span>
+  <span class="spec">4 greys · BMP for CrossPoint</span>
+  <span class="grow"></span>
+  <span id="srcName" class="spec"></span>
+  <button class="primary" id="openBtn">Open image…</button>
+  <input type="file" id="fileInput" accept="image/*,.avif,.bmp,.webp">
+</header>
+
+<main>
+  <!-- 1. Crop -->
+  <section class="pane">
+    <div class="bar">
+      <span class="label">Crop</span>
+      <button id="fillBtn" title="Crop so the image fills the whole screen">Fill</button>
+      <button id="fitBtn" title="Show the whole image, pad the rest">Fit</button>
+      <button id="centerBtn">Centre</button>
+      <button id="rotateBtn" class="icon" title="Rotate 90° clockwise" aria-label="Rotate">↻</button>
+      <button id="flipBtn" class="icon" title="Mirror left/right" aria-label="Mirror">⇋</button>
+      <span class="label" style="margin-left:8px">Padding</span>
+      <select id="bgSel"><option value="#ffffff">White</option><option value="#000000">Black</option></select>
+    </div>
+    <div id="cropWrap">
+      <canvas id="cropCanvas"></canvas>
+      <div id="drop"><b>Drop an image here</b><span>or click “Open image…”, or paste with ⌘V</span></div>
+    </div>
+    <div class="foot" id="cropInfo">Drag the frame to move · drag a corner to resize · scroll to zoom · drag outside to draw a new frame · arrow keys nudge</div>
+  </section>
+
+  <!-- 2. Output -->
+  <section class="pane">
+    <div class="bar">
+      <button id="zoomBtn" title="Show at 1 screen pixel per pixel">1:1</button>
+      <span class="label">Retouch</span>
+      <button id="brushBtn" title="Paint on the screen preview to cover watermarks">Brush</button>
+      <select id="brushColor"><option value="white">White</option><option value="black">Black</option></select>
+      <input type="range" id="brushSize" min="2" max="80" value="14" style="width:64px" title="Brush size">
+      <button id="undoBrush" title="Undo last stroke">Undo</button>
+      <button id="clearBrush">Clear</button>
+    </div>
+    <div id="outWrap">
+      <canvas id="outCanvas" width="552" height="768"></canvas>
+      <div id="brushRing"></div>
+    </div>
+    <div class="foot" id="outInfo">—</div>
+  </section>
+
+  <!-- 3. Controls -->
+  <aside class="pane">
+    <div class="group">
+      <h3>Levels <button id="autoBtn" title="Stretch the darkest and lightest 0.5% to black and white">Auto</button></h3>
+      <canvas id="hist" width="276" height="86" title="Drag the black and white handles · double-click to reset"></canvas>
+      <div class="row"><label for="black">Black point</label><input type="range" id="black" min="0" max="254" value="0"><output id="blackO">0</output></div>
+      <div class="row"><label for="white">White point</label><input type="range" id="white" min="1" max="255" value="255"><output id="whiteO">255</output></div>
+      <div class="row"><label for="gamma">Midtones</label><input type="range" id="gamma" min="0.3" max="3" step="0.05" value="1"><output id="gammaO">1.00</output></div>
+      <p class="hint">Faint watermark? Pull <b>White point</b> left until it disappears into white. The histogram shows the cropped area.</p>
+    </div>
+    <div class="group">
+      <h3>Filters</h3>
+      <div class="row"><label for="contrast">Contrast</label><input type="range" id="contrast" min="-60" max="60" value="0"><output id="contrastO">0</output></div>
+      <div class="row"><label for="sharpen">Sharpen</label><input type="range" id="sharpen" min="0" max="3" step="0.1" value="0"><output id="sharpenO">0</output></div>
+      <div class="row"><label for="denoise">Despeckle</label><input type="range" id="denoise" min="0" max="2" step="1" value="0"><output id="denoiseO">off</output></div>
+      <label class="check"><input type="checkbox" id="invert"> Invert</label>
+    </div>
+    <div class="group">
+      <h3>Reduce to 4 greys</h3>
+      <div class="seg" id="ditherSeg">
+        <button data-v="atkinson" class="on">Atkinson</button>
+        <button data-v="fs">Floyd–Steinberg</button>
+        <button data-v="bayer">Ordered</button>
+        <button data-v="none">None</button>
+      </div>
+      <p class="hint">Atkinson keeps line art crisp; Floyd–Steinberg is smoother for photos; None posterises to flat greys.</p>
+    </div>
+    <div class="group">
+      <h3>Export</h3>
+      <p id="saveAs">Open an image first</p>
+      <div class="exportBtns">
+        <button class="accent" id="dlBtn" disabled>Download BMP</button>
+      </div>
+      <p class="hint" id="saveHint">Copy the .bmp into <b>/sleep</b> on the SD card (or save it as <b>/sleep.bmp</b> to always use that one). A <span id="sizeHint">552×768</span> file with only the 4 native greys is shown as-is: the reader does no scaling or dithering of its own.</p>
+    </div>
+    <div class="group about">
+      <h3>About</h3>
+      <p class="hint">
+        <a href="mailto:pukomuko@gmail.com">pukomuko@gmail.com</a> · <a href="https://pukomuko.lt" target="_blank" rel="noopener">pukomuko.lt</a></p>
+    </div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+// ---- Device format (from CrossPoint firmware: lib/GfxRenderer/Bitmap.cpp, SleepActivity.cpp) ----
+// Screen sizes (portrait) and measured panel greys from CrossPoint 2.1.0 / freeink-sdk drivers.
+// Every one draws images with 4 levels; only size and how light the two middle greys look differ.
+const DEVICES = {
+  eego:    { name: "EEGO A4",        w: 552, h: 768, greys: [0, 87, 168, 255] },  // UC8279C, measured
+  metalio: { name: "Metalio E-Ink 4", w: 480, h: 800, greys: [0, 85, 170, 255] }, // SSD1677, not measured
+  x3:      { name: "Xteink X3",      w: 528, h: 792, greys: [0, 85, 170, 255] },  // UC8253/UC8279, not measured
+  x4:      { name: "Xteink X4",      w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677 (newer UC8179/UC8279 batches darker)
+  x4pro:   { name: "Xteink X4 Pro",  w: 480, h: 800, greys: [0, 89, 204, 255] },  // SSD1677, measured
+  picco:   { name: "BOOX Picco",     w: 480, h: 800, greys: [0, 92, 199, 255] },  // SSD2677, measured
+};
+let OW = 552, OH = 768, ASPECT = OW / OH;
+const FILE_GREYS = [0, 85, 170, 255];   // palette written to the BMP: the firmware's "native" levels
+let PANEL_GREYS = DEVICES.eego.greys;    // how the panel actually renders them (preview only)
+
+const $ = (id) => document.getElementById(id);
+const cropCanvas = $("cropCanvas"), outCanvas = $("outCanvas"), histCanvas = $("hist");
+const outCtx = outCanvas.getContext("2d");
+
+const st = {
+  black: 0, white: 255, gamma: 1, contrast: 0, sharpen: 0, denoise: 0, invert: false,
+  dither: "atkinson", bg: "#ffffff", brush: false, brushColor: "white", brushSize: 14,
+};
+let src = null;        // oriented source canvas
+let retouch = null;    // source-sized canvas holding brush strokes
+let strokes = [];      // undo stack of retouch snapshots
+let crop = null;       // {x, y, w, h} in source px
+let srcBaseName = "wallpaper";
+let lum = null;        // Float32Array OW*OH, resampled luminance (0..255)
+let hist = new Uint32Array(256);
+let indices = null;    // Uint8Array OW*OH, 0..3 result
+
+// ---------- Loading ----------
+$("openBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ""; };
+document.addEventListener("dragover", (e) => e.preventDefault());
+document.addEventListener("drop", (e) => {
+  e.preventDefault();
+  const f = [...(e.dataTransfer?.files || [])].find((f) => f.type.startsWith("image/") || /\.(avif|bmp|webp)$/i.test(f.name));
+  if (f) loadFile(f);
+});
+document.addEventListener("paste", (e) => {
+  const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+  if (item) loadFile(item.getAsFile());
+});
+
+async function decode(file) {
+  try { return await createImageBitmap(file); }
+  catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url; await img.decode(); return img;
+    } finally { URL.revokeObjectURL(url); }
+  }
+}
+
+async function loadFile(file) {
+  let img;
+  try { img = await decode(file); }
+  catch { alert("This browser can't decode " + file.name); return; }
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  src = document.createElement("canvas"); src.width = w; src.height = h;
+  const c = src.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, w, h); c.drawImage(img, 0, 0);
+  retouch = document.createElement("canvas"); retouch.width = w; retouch.height = h;
+  strokes = [];
+  srcBaseName = (file.name || "pasted").replace(/\.[^.]+(\.[^.]+)?$/, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "wallpaper";
+  $("srcName").textContent = `${file.name || "pasted image"} · ${w}×${h}`;
+  $("drop").classList.add("hidden");
+  $("dlBtn").disabled = false; updateSaveAs();
+  setCrop("fill");
+}
+
+// ---------- Crop geometry ----------
+function setCrop(mode) {
+  if (!src) return;
+  const W = src.width, H = src.height;
+  let w, h;
+  if (mode === "fill") { if (W / H > ASPECT) { h = H; w = h * ASPECT; } else { w = W; h = w / ASPECT; } }
+  else if (mode === "fit") { if (W / H > ASPECT) { w = W; h = w / ASPECT; } else { h = H; w = h * ASPECT; } }
+  else { w = crop.w; h = crop.h; }
+  crop = { x: (W - w) / 2, y: (H - h) / 2, w, h };
+  fitView(); cropChanged();
+}
+$("fillBtn").onclick = () => setCrop("fill");
+$("fitBtn").onclick = () => setCrop("fit");
+$("centerBtn").onclick = () => setCrop("center");
+
+function transformSource(fn, swap) {
+  if (!src) return;
+  const mk = (from) => {
+    const c = document.createElement("canvas");
+    c.width = swap ? from.height : from.width; c.height = swap ? from.width : from.height;
+    const x = c.getContext("2d"); fn(x, from); x.drawImage(from, 0, 0);
+    x.setTransform(1, 0, 0, 1, 0, 0); // the context is reused later (brush), so don't leave it rotated
+    return c;
+  };
+  src = mk(src); retouch = mk(retouch); strokes = [];
+  $("srcName").textContent = $("srcName").textContent.replace(/\d+×\d+$/, `${src.width}×${src.height}`);
+  setCrop("fill");
+}
+$("rotateBtn").onclick = () => transformSource((x, f) => { x.translate(f.height, 0); x.rotate(Math.PI / 2); }, true);
+$("flipBtn").onclick = () => transformSource((x, f) => { x.translate(f.width, 0); x.scale(-1, 1); }, false);
+$("bgSel").onchange = (e) => { st.bg = e.target.value; cropChanged(); };
+
+// ---------- Crop canvas view & interaction ----------
+let view = { s: 1, x: 0, y: 0 };
+function sizeCanvas(cv) {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return dpr;
+}
+function fitView() {
+  if (!src) return;
+  const dpr = sizeCanvas(cropCanvas);
+  const pad = 28 * dpr;
+  // fit the union of the image and the crop frame
+  const x0 = Math.min(0, crop.x), y0 = Math.min(0, crop.y);
+  const x1 = Math.max(src.width, crop.x + crop.w), y1 = Math.max(src.height, crop.y + crop.h);
+  const s = Math.min((cropCanvas.width - 2 * pad) / (x1 - x0), (cropCanvas.height - 2 * pad) / (y1 - y0));
+  view = { s, x: (cropCanvas.width - (x1 - x0) * s) / 2 - x0 * s, y: (cropCanvas.height - (y1 - y0) * s) / 2 - y0 * s };
+}
+new ResizeObserver(() => { fitView(); drawCrop(); }).observe($("cropWrap"));
+
+function drawCrop() {
+  sizeCanvas(cropCanvas);
+  const c = cropCanvas.getContext("2d");
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = "#3a3a38"; c.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
+  if (!src) return;
+  const dpr = window.devicePixelRatio || 1;
+  c.setTransform(view.s, 0, 0, view.s, view.x, view.y);
+  // padding colour where the frame goes beyond the image
+  c.fillStyle = st.bg; c.fillRect(crop.x, crop.y, crop.w, crop.h);
+  c.imageSmoothingQuality = "high";
+  c.drawImage(src, 0, 0); c.drawImage(retouch, 0, 0);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const r = { x: crop.x * view.s + view.x, y: crop.y * view.s + view.y, w: crop.w * view.s, h: crop.h * view.s };
+  c.fillStyle = "rgba(20,20,18,.62)";
+  c.beginPath(); c.rect(0, 0, cropCanvas.width, cropCanvas.height); c.rect(r.x, r.y, r.w, r.h); c.fill("evenodd");
+  c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 1;
+  c.beginPath();
+  for (let i = 1; i < 3; i++) {
+    c.moveTo(r.x + r.w * i / 3, r.y); c.lineTo(r.x + r.w * i / 3, r.y + r.h);
+    c.moveTo(r.x, r.y + r.h * i / 3); c.lineTo(r.x + r.w, r.y + r.h * i / 3);
+  }
+  c.stroke();
+  c.strokeStyle = "#fff"; c.lineWidth = 1.5 * dpr; c.strokeRect(r.x, r.y, r.w, r.h);
+  const hs = 9 * dpr; c.fillStyle = "#fff";
+  for (const [hx, hy] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]])
+    c.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+}
+
+function toSrc(e) {
+  const r = cropCanvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  return { x: ((e.clientX - r.left) * dpr - view.x) / view.s, y: ((e.clientY - r.top) * dpr - view.y) / view.s };
+}
+let drag = null;
+const MIN_W = 16;
+cropCanvas.addEventListener("pointerdown", (e) => {
+  if (!src) { $("fileInput").click(); return; }
+  cropCanvas.setPointerCapture(e.pointerId);
+  const p = toSrc(e), tol = 12 * (window.devicePixelRatio || 1) / view.s;
+  const corners = [[crop.x, crop.y], [crop.x + crop.w, crop.y], [crop.x, crop.y + crop.h], [crop.x + crop.w, crop.y + crop.h]];
+  const ci = corners.findIndex(([x, y]) => Math.abs(p.x - x) < tol && Math.abs(p.y - y) < tol);
+  if (ci >= 0) drag = { mode: "resize", a: corners[3 - ci] };
+  else if (p.x > crop.x && p.x < crop.x + crop.w && p.y > crop.y && p.y < crop.y + crop.h)
+    drag = { mode: "move", dx: p.x - crop.x, dy: p.y - crop.y };
+  else drag = { mode: "resize", a: [p.x, p.y], fresh: true };
+});
+cropCanvas.addEventListener("pointermove", (e) => {
+  if (!src) return;
+  const p = toSrc(e);
+  if (!drag) {
+    const tol = 12 * (window.devicePixelRatio || 1) / view.s;
+    const nearCorner = [[crop.x, crop.y], [crop.x + crop.w, crop.y + crop.h]].some(([x, y]) => Math.abs(p.x - x) < tol && Math.abs(p.y - y) < tol);
+    const nearCorner2 = [[crop.x + crop.w, crop.y], [crop.x, crop.y + crop.h]].some(([x, y]) => Math.abs(p.x - x) < tol && Math.abs(p.y - y) < tol);
+    const inside = p.x > crop.x && p.x < crop.x + crop.w && p.y > crop.y && p.y < crop.y + crop.h;
+    cropCanvas.style.cursor = nearCorner ? "nwse-resize" : nearCorner2 ? "nesw-resize" : inside ? "move" : "crosshair";
+    return;
+  }
+  if (drag.mode === "move") { crop.x = p.x - drag.dx; crop.y = p.y - drag.dy; }
+  else {
+    const [ax, ay] = drag.a;
+    let w = Math.max(Math.abs(p.x - ax), Math.abs(p.y - ay) * ASPECT, MIN_W);
+    if (drag.fresh && w <= MIN_W) return;
+    const h = w / ASPECT;
+    crop = { x: p.x < ax ? ax - w : ax, y: p.y < ay ? ay - h : ay, w, h };
+  }
+  cropChanged(true);
+});
+const endDrag = () => { if (drag) { drag = null; cropChanged(); } };
+cropCanvas.addEventListener("pointerup", endDrag);
+cropCanvas.addEventListener("pointercancel", endDrag);
+cropCanvas.addEventListener("wheel", (e) => {
+  if (!src) return;
+  e.preventDefault();
+  const p = toSrc(e), f = Math.exp(e.deltaY * 0.0015);
+  const w = Math.max(MIN_W, crop.w * f), k = w / crop.w;
+  crop = { x: p.x - (p.x - crop.x) * k, y: p.y - (p.y - crop.y) * k, w, h: w / ASPECT };
+  cropChanged(true);
+  clearTimeout(wheelTimer); wheelTimer = setTimeout(() => cropChanged(), 200);
+}, { passive: false });
+let wheelTimer = 0;
+document.addEventListener("keydown", (e) => {
+  if (!src || e.target.matches("input[type=text], select")) return;
+  const step = (e.shiftKey ? 10 : 1) * crop.w / OW; // nudge in screen pixels
+  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (d) { e.preventDefault(); crop.x += d[0]; crop.y += d[1]; cropChanged(); }
+});
+
+// ---------- Pipeline ----------
+let pending = 0, needResample = false, interactive = false;
+function cropChanged(live) { needResample = true; interactive = !!live; schedule(); }
+function paramsChanged() { schedule(); }
+function schedule() { if (!pending) pending = requestAnimationFrame(run); }
+function run() {
+  pending = 0;
+  if (!src) return;
+  if (needResample) { resample(); needResample = false; drawCrop(); }
+  processImage();
+  render();
+  updateInfo();
+}
+
+const work = document.createElement("canvas"); work.width = OW; work.height = OH;
+function resample() {
+  const c = work.getContext("2d", { willReadFrequently: true });
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = st.bg; c.fillRect(0, 0, OW, OH);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  const sx = OW / crop.w, sy = OH / crop.h;
+  // Draw the exact crop rectangle (may extend past the image: the rest stays padding colour).
+  const ix0 = Math.max(0, crop.x), iy0 = Math.max(0, crop.y);
+  const ix1 = Math.min(src.width, crop.x + crop.w), iy1 = Math.min(src.height, crop.y + crop.h);
+  if (ix1 > ix0 && iy1 > iy0) {
+    const dx = (ix0 - crop.x) * sx, dy = (iy0 - crop.y) * sy, dw = (ix1 - ix0) * sx, dh = (iy1 - iy0) * sy;
+    if (interactive) c.drawImage(src, ix0, iy0, ix1 - ix0, iy1 - iy0, dx, dy, dw, dh);
+    else c.drawImage(stepDown(src, ix0, iy0, ix1 - ix0, iy1 - iy0, dw, dh), dx, dy, dw, dh);
+    c.drawImage(retouch, ix0, iy0, ix1 - ix0, iy1 - iy0, dx, dy, dw, dh);
+  }
+  const d = c.getImageData(0, 0, OW, OH).data;
+  lum = new Float32Array(OW * OH); hist.fill(0);
+  for (let i = 0, j = 0; i < lum.length; i++, j += 4) {
+    const v = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+    lum[i] = v; hist[v | 0]++;
+  }
+}
+// Halve repeatedly before the final draw, so heavy downscaling averages pixels instead of skipping them.
+function stepDown(img, sx, sy, sw, sh, dw, dh) {
+  let cur = img, cx = sx, cy = sy, cw = sw, ch = sh;
+  while (cw / 2 > dw * 1.05 && ch / 2 > dh * 1.05) {
+    const nw = Math.max(1, Math.round(cw / 2)), nh = Math.max(1, Math.round(ch / 2));
+    cur = sub(cur, cx, cy, cw, ch, nw, nh); cx = 0; cy = 0; cw = nw; ch = nh;
+  }
+  return cur === img ? sub(img, sx, sy, sw, sh, sw, sh) : sub(cur, cx, cy, cw, ch, cw, ch);
+}
+function sub(img, sx, sy, sw, sh, w, h) {
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high";
+  x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height); return c;
+}
+
+function processImage() {
+  const n = OW * OH, v = new Float32Array(n);
+  const b = st.black, w = Math.max(st.white, b + 1), g = 1 / st.gamma;
+  const k = st.contrast >= 0 ? 1 + st.contrast / 25 : 1 + st.contrast / 75; // contrast around mid grey
+  const lut = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let x = (i - b) / (w - b); x = x < 0 ? 0 : x > 1 ? 1 : x;
+    x = Math.pow(x, g);
+    x = (x - 0.5) * k + 0.5; x = x < 0 ? 0 : x > 1 ? 1 : x;
+    if (st.invert) x = 1 - x;
+    lut[i] = x * 255;
+  }
+  for (let i = 0; i < n; i++) {
+    // interpolate the LUT so smooth gradients don't band
+    const t = lum[i], i0 = t | 0, f = t - i0;
+    v[i] = i0 >= 255 ? lut[255] : lut[i0] * (1 - f) + lut[i0 + 1] * f;
+  }
+  let out = v;
+  for (let r = 0; r < st.denoise; r++) out = median3(out);
+  if (st.sharpen > 0) out = unsharp(out, st.sharpen);
+  indices = dither(out, st.dither);
+}
+
+function median3(a) {
+  const o = new Float32Array(a.length), win = new Float32Array(9);
+  for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      const yy = Math.min(OH - 1, Math.max(0, y + dy));
+      for (let dx = -1; dx <= 1; dx++) win[n++] = a[yy * OW + Math.min(OW - 1, Math.max(0, x + dx))];
+    }
+    win.sort(); o[y * OW + x] = win[4];
+  }
+  return o;
+}
+function unsharp(a, amt) {
+  // 3x3 gaussian blur, then add back the detail
+  const t = new Float32Array(a.length), o = new Float32Array(a.length);
+  for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
+    const i = y * OW + x, l = x ? i - 1 : i, r = x < OW - 1 ? i + 1 : i;
+    t[i] = (a[l] + 2 * a[i] + a[r]) / 4;
+  }
+  for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
+    const i = y * OW + x, u = y ? i - OW : i, d = y < OH - 1 ? i + OW : i;
+    const bl = (t[u] + 2 * t[i] + t[d]) / 4;
+    const val = a[i] + amt * (a[i] - bl);
+    o[i] = val < 0 ? 0 : val > 255 ? 255 : val;
+  }
+  return o;
+}
+
+const q4 = (x) => { const q = Math.round(x / 85); return q < 0 ? 0 : q > 3 ? 3 : q; };
+const BAYER8 = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,
+  3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21];
+function dither(a, mode) {
+  const n = OW * OH, idx = new Uint8Array(n);
+  if (mode === "none") { for (let i = 0; i < n; i++) idx[i] = q4(a[i]); return idx; }
+  if (mode === "bayer") {
+    for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
+      const i = y * OW + x, t = (BAYER8[(y & 7) * 8 + (x & 7)] + 0.5) / 64 - 0.5;
+      let q = Math.round(a[i] / 85 + t); idx[i] = q < 0 ? 0 : q > 3 ? 3 : q;
+    }
+    return idx;
+  }
+  const e = Float32Array.from(a);
+  const add = (x, y, v) => { if (x >= 0 && x < OW && y < OH) e[y * OW + x] += v; };
+  for (let y = 0; y < OH; y++) {
+    // serpentine scan avoids directional "worms"
+    const rev = mode === "fs" && (y & 1), dir = rev ? -1 : 1;
+    for (let s = 0; s < OW; s++) {
+      const x = rev ? OW - 1 - s : s, i = y * OW + x;
+      const q = q4(e[i]); idx[i] = q;
+      const err = e[i] - FILE_GREYS[q];
+      if (mode === "fs") {
+        add(x + dir, y, err * 7 / 16); add(x - dir, y + 1, err * 3 / 16);
+        add(x, y + 1, err * 5 / 16); add(x + dir, y + 1, err / 16);
+      } else { // Atkinson: spreads 6/8 of the error, keeps highlights and lines clean
+        const f = err / 8;
+        add(x + 1, y, f); add(x + 2, y, f); add(x - 1, y + 1, f); add(x, y + 1, f); add(x + 1, y + 1, f); add(x, y + 2, f);
+      }
+    }
+  }
+  return idx;
+}
+
+function render() {
+  const img = outCtx.createImageData(OW, OH), d = img.data;
+  for (let i = 0, j = 0; i < indices.length; i++, j += 4) {
+    const g = PANEL_GREYS[indices[i]];
+    d[j] = d[j + 1] = d[j + 2] = g; d[j + 3] = 255;
+  }
+  outCtx.putImageData(img, 0, 0);
+  drawHist();
+}
+
+// Histogram layout (CSS px): bars on top, a strip of triangle handles below, inset so end handles stay whole.
+const HIST_PAD = 7, HIST_STRIP = 14;
+function drawHist() {
+  const dpr = sizeCanvas(histCanvas), c = histCanvas.getContext("2d");
+  const W = histCanvas.width / dpr, H = histCanvas.height / dpr, BH = H - HIST_STRIP, IW = W - 2 * HIST_PAD;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H);
+  const X = (v) => HIST_PAD + (v / 255) * IW;
+  let max = 1; for (let i = 0; i < 256; i++) max = Math.max(max, hist[i]);
+  const lmax = Math.log(1 + max);
+  c.fillStyle = "#8a8983";
+  for (let i = 0; i < 256; i++) {
+    const h = (Math.log(1 + hist[i]) / lmax) * (BH - 4);
+    c.fillRect(HIST_PAD + (i / 256) * IW, BH - h, IW / 256 + 0.6, h);
+  }
+  c.fillStyle = "rgba(241,240,236,.7)";               // dim the parts that clip to black / white
+  c.fillRect(0, 0, X(st.black), BH);
+  c.fillRect(X(st.white), 0, W - X(st.white), BH);
+  c.fillStyle = "#d9d7d0"; c.fillRect(HIST_PAD, BH, IW, 1);
+  const handle = (v, fill, stroke, active) => {
+    const x = X(v), s = active ? 7.5 : 6.5;
+    c.fillStyle = stroke; c.fillRect(x - 0.75, 0, 1.5, BH);
+    c.beginPath(); c.moveTo(x, BH + 1); c.lineTo(x + s, BH + 1 + s * 1.5); c.lineTo(x - s, BH + 1 + s * 1.5); c.closePath();
+    c.fillStyle = fill; c.fill(); c.lineWidth = 1.2; c.strokeStyle = stroke; c.stroke();
+  };
+  handle(st.black, "#1b1b1a", "#1b1b1a", histDrag === "black");
+  handle(st.white, "#ffffff", "#b4441c", histDrag === "white");
+}
+
+// Drag the black / white point handles on the histogram.
+let histDrag = null;
+function histValue(e) {
+  const r = histCanvas.getBoundingClientRect();
+  const v = ((e.clientX - r.left - HIST_PAD) / (r.width - 2 * HIST_PAD)) * 255;
+  return Math.max(0, Math.min(255, Math.round(v)));
+}
+function histNearest(v) {
+  const db = Math.abs(v - st.black), dw = Math.abs(v - st.white);
+  if (db !== dw) return db < dw ? "black" : "white";
+  return v < st.black ? "black" : "white";            // handles on top of each other: go by side
+}
+function histApply(which, v) {
+  if (which === "black") setBlack(Math.min(v, st.white - 1));
+  else setWhite(Math.max(v, st.black + 1));
+  drawHist();                                          // redraw now, even with no image loaded
+}
+histCanvas.addEventListener("pointerdown", (e) => {
+  histCanvas.setPointerCapture(e.pointerId);
+  const v = histValue(e); histDrag = histNearest(v); histApply(histDrag, v);
+});
+histCanvas.addEventListener("pointermove", (e) => { if (histDrag) histApply(histDrag, histValue(e)); });
+const histEnd = () => { if (histDrag) { histDrag = null; drawHist(); } };
+histCanvas.addEventListener("pointerup", histEnd);
+histCanvas.addEventListener("pointercancel", histEnd);
+histCanvas.addEventListener("dblclick", () => { setBlack(0); setWhite(255); });
+new ResizeObserver(() => drawHist()).observe(histCanvas);
+
+function updateInfo() {
+  const scale = OW / crop.w;
+  const counts = [0, 0, 0, 0]; for (const q of indices) counts[q]++;
+  const pct = counts.map((c) => Math.round((100 * c) / indices.length));
+  $("cropInfo").innerHTML = `crop ${Math.round(crop.w)}×${Math.round(crop.h)} at ${Math.round(crop.x)},${Math.round(crop.y)} · ` +
+    (scale > 1.01 ? `<span class="warn">upscaled ${scale.toFixed(2)}× — will look soft</span>` : `scale ${scale.toFixed(2)}×`);
+  $("outInfo").textContent = `${OW}×${OH} · black ${pct[0]}% · dark ${pct[1]}% · light ${pct[2]}% · white ${pct[3]}%`;
+}
+
+// ---------- Controls ----------
+function bindRange(id, key, fmt = (v) => v) {
+  const el = $(id), out = $(id + "O");
+  const set = () => { st[key] = parseFloat(el.value); out.textContent = fmt(st[key]); paramsChanged(); };
+  el.addEventListener("input", set);
+  el.addEventListener("dblclick", () => { el.value = el.defaultValue; set(); });
+  return (v) => { el.value = v; set(); };
+}
+const setBlack = bindRange("black", "black");
+const setWhite = bindRange("white", "white");
+bindRange("gamma", "gamma", (v) => v.toFixed(2));
+bindRange("contrast", "contrast");
+bindRange("sharpen", "sharpen", (v) => v.toFixed(1));
+bindRange("denoise", "denoise", (v) => ["off", "light", "strong"][v]);
+$("black").addEventListener("input", () => { if (st.black >= st.white) setWhite(st.black + 1); });
+$("white").addEventListener("input", () => { if (st.white <= st.black) setBlack(st.white - 1); });
+$("invert").onchange = (e) => { st.invert = e.target.checked; paramsChanged(); };
+$("autoBtn").onclick = () => {
+  if (!lum) return;
+  const n = lum.length, lo = n * 0.005, hi = n * 0.995;
+  let acc = 0, b = 0, w = 255;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= lo) { b = i; break; } }
+  acc = 0; for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= hi) { w = i; break; } }
+  if (w - b < 8) return;
+  setBlack(b); setWhite(w);
+};
+$("ditherSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  [...$("ditherSeg").children].forEach((x) => x.classList.toggle("on", x === b));
+  st.dither = b.dataset.v; paramsChanged();
+});
+$("zoomBtn").onclick = () => { $("zoomBtn").classList.toggle("on", $("outWrap").classList.toggle("actual")); };
+
+// ---------- Retouch brush (paints into source space, so it follows any later crop) ----------
+const ring = $("brushRing");
+$("brushBtn").onclick = () => {
+  st.brush = !st.brush;
+  $("brushBtn").classList.toggle("on", st.brush); $("outWrap").classList.toggle("brush", st.brush);
+  if (!st.brush) ring.style.display = "none";
+};
+$("brushColor").onchange = (e) => st.brushColor = e.target.value;
+$("brushSize").oninput = (e) => st.brushSize = +e.target.value;
+$("undoBrush").onclick = () => {
+  if (!strokes.length) return;
+  const c = retouch.getContext("2d"); c.clearRect(0, 0, retouch.width, retouch.height); c.drawImage(strokes.pop(), 0, 0);
+  cropChanged();
+};
+$("clearBrush").onclick = () => {
+  if (!retouch) return;
+  snapshot(); retouch.getContext("2d").clearRect(0, 0, retouch.width, retouch.height); cropChanged();
+};
+function snapshot() {
+  const s = document.createElement("canvas"); s.width = retouch.width; s.height = retouch.height;
+  s.getContext("2d").drawImage(retouch, 0, 0); strokes.push(s); if (strokes.length > 20) strokes.shift();
+}
+function outToSrc(e) {
+  const r = outCanvas.getBoundingClientRect();
+  const ox = ((e.clientX - r.left) / r.width) * OW, oy = ((e.clientY - r.top) / r.height) * OH;
+  return { x: crop.x + (ox * crop.w) / OW, y: crop.y + (oy * crop.h) / OH };
+}
+let painting = null;
+outCanvas.addEventListener("pointerdown", (e) => {
+  if (!st.brush || !src) return;
+  outCanvas.setPointerCapture(e.pointerId);
+  snapshot(); painting = outToSrc(e); paint(painting, painting);
+});
+outCanvas.addEventListener("pointermove", (e) => {
+  if (st.brush) {
+    const r = outCanvas.getBoundingClientRect(), wr = $("outWrap").getBoundingClientRect();
+    const d = st.brushSize * (r.width / OW);
+    Object.assign(ring.style, { display: "block", width: d + "px", height: d + "px",
+      left: e.clientX - wr.left + $("outWrap").scrollLeft - d / 2 + "px", top: e.clientY - wr.top + $("outWrap").scrollTop - d / 2 + "px" });
+  }
+  if (!painting) return;
+  const p = outToSrc(e); paint(painting, p); painting = p;
+});
+outCanvas.addEventListener("pointerleave", () => { ring.style.display = "none"; });
+const stopPaint = () => { if (painting) { painting = null; interactive = false; cropChanged(); } };
+outCanvas.addEventListener("pointerup", stopPaint);
+outCanvas.addEventListener("pointercancel", stopPaint);
+function paint(a, b) {
+  const c = retouch.getContext("2d");
+  c.strokeStyle = c.fillStyle = st.brushColor === "white" ? "#fff" : "#000";
+  c.lineCap = "round"; c.lineWidth = (st.brushSize * crop.w) / OW;
+  c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x + 0.01, b.y); c.stroke();
+  cropChanged(true);
+}
+
+// ---------- Device ----------
+function setDevice(key) {
+  const d = DEVICES[key];
+  OW = d.w; OH = d.h; ASPECT = OW / OH; PANEL_GREYS = d.greys;
+  outCanvas.width = OW; outCanvas.height = OH; work.width = OW; work.height = OH;
+  outCanvas.style.setProperty("--ow", OW + "px"); outCanvas.style.setProperty("--oh", OH + "px");
+  $("sizeHint").textContent = `${OW}×${OH}`;
+  updateSaveAs();
+  document.title = `${d.name} sleep wallpaper`;
+  if (src && crop) {
+    // keep the centre and fit the new screen shape inside the old frame (no new padding)
+    const cx = crop.x + crop.w / 2, cy = crop.y + crop.h / 2;
+    const w = crop.w / crop.h > ASPECT ? crop.h * ASPECT : crop.w, h = w / ASPECT;
+    crop = { x: cx - w / 2, y: cy - h / 2, w, h };
+    fitView(); cropChanged();
+  }
+}
+$("deviceSel").onchange = (e) => setDevice(e.target.value);
+setDevice($("deviceSel").value);
+
+// ---------- Export ----------
+function encodeBmp(idx, bpp) {
+  const rowBytes = (((OW * bpp) + 31) >> 5) * 4;
+  const palN = 4, off = 14 + 40 + palN * 4, size = off + rowBytes * OH;
+  const buf = new ArrayBuffer(size), dv = new DataView(buf), u = new Uint8Array(buf);
+  u[0] = 0x42; u[1] = 0x4d;                 // "BM"
+  dv.setUint32(2, size, true); dv.setUint32(10, off, true);
+  dv.setUint32(14, 40, true);               // BITMAPINFOHEADER
+  dv.setInt32(18, OW, true); dv.setInt32(22, OH, true); // positive height = bottom-up rows
+  dv.setUint16(26, 1, true); dv.setUint16(28, bpp, true);
+  dv.setUint32(30, 0, true);                // BI_RGB, uncompressed
+  dv.setUint32(34, rowBytes * OH, true);
+  dv.setInt32(38, 2835, true); dv.setInt32(42, 2835, true);
+  dv.setUint32(46, palN, true); dv.setUint32(50, palN, true);
+  FILE_GREYS.forEach((g, i) => { u[54 + i * 4] = g; u[55 + i * 4] = g; u[56 + i * 4] = g; });
+  for (let y = 0; y < OH; y++) {
+    const row = off + (OH - 1 - y) * rowBytes;
+    for (let x = 0; x < OW; x++) {
+      const v = idx[y * OW + x];
+      if (bpp === 8) u[row + x] = v;
+      else if (bpp === 4) u[row + (x >> 1)] |= x & 1 ? v : v << 4;
+      else u[row + (x >> 2)] |= v << (6 - 2 * (x & 3));
+    }
+  }
+  return new Blob([buf], { type: "image/bmp" });
+}
+// Always a 4-bit BMP with a 4-entry palette: the 4 greys fit in 4 bits, and unlike 2-bit every OS opens it.
+const BPP = 4;
+const fileName = () => srcBaseName + ".bmp";
+function updateSaveAs() {
+  if (!src) return;
+  const kb = Math.round(((((OW * BPP) + 31) >> 5) * 4 * OH + 70) / 1024);
+  const name = document.createElement("span"), meta = document.createElement("span");
+  name.className = "name"; name.textContent = fileName(); name.title = fileName();
+  meta.className = "meta"; meta.textContent = ` · ${OW}×${OH} · ${kb} KB`;
+  $("saveAs").replaceChildren(name, meta);
+}
+function download(blob, name) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function finalImage() { needResample = true; interactive = false; run(); return indices; }
+$("dlBtn").onclick = () => download(encodeBmp(finalImage(), BPP), fileName());
+drawCrop();
+</script>
+</body>
+</html>
