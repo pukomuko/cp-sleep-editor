@@ -10,6 +10,8 @@ Pushing to `main` republishes the GitHub Pages site.
 
 Open an image (or drag & drop / paste) → crop → adjust levels → export a BMP → copy it to `/sleep` on the SD card.
 
+![Sleep wallpaper editor](screenshot/Screenshot-2026-12-15.png)
+
 ## Target format (checked against CrossPoint source, Dec 2026)
 
 - **Screen** (EEGO A4): 552 × 768 portrait (UC8279C panel, 768×552 native, rotated). Other devices: see below.

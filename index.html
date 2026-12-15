@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>EEGO A4 sleep wallpaper</title>
+<title>Sleep wallpaper editor for CrossPoint</title>
 <style>
   :root {
     --bg: #f6f5f1; --panel: #fff; --ink: #1b1b1a; --muted: #6b6a66; --line: #d9d7d0;
@@ -76,7 +76,7 @@
 </head>
 <body>
 <header>
-  <h1>Sleep wallpaper</h1>
+  <h1>Sleep wallpaper editor</h1>
   <span class="devicePick"><select id="deviceSel" autocomplete="off" title="Reader to prepare the wallpaper for">
     <option value="eego" selected>EEGO A4 · 552 × 768</option>
     <option value="metalio">Metalio E-Ink 4 · 480 × 800</option>
@@ -168,7 +168,9 @@
     <div class="group about">
       <h3>About</h3>
       <p class="hint">
-        <a href="mailto:pukomuko@gmail.com">pukomuko@gmail.com</a> · <a href="https://pukomuko.lt" target="_blank" rel="noopener">pukomuko.lt</a></p>
+        Vibed by <a href="https://pukomuko.lt" target="_blank" rel="noopener">pukomuko.lt</a><br>
+        <a href="mailto:pukomuko@gmail.com">Send me comments</a><br>
+        <a href="https://github.com/pukomuko/cp-sleep-editor" target="_blank" rel="noopener">Source code</a></p>
     </div>
   </aside>
 </main>
@@ -696,7 +698,7 @@ function setDevice(key) {
   outCanvas.style.setProperty("--ow", OW + "px"); outCanvas.style.setProperty("--oh", OH + "px");
   $("sizeHint").textContent = `${OW}×${OH}`;
   updateSaveAs();
-  document.title = `${d.name} sleep wallpaper`;
+  document.title = `${d.name} sleep wallpaper editor`;
   if (src && crop) {
     // keep the centre and fit the new screen shape inside the old frame (no new padding)
     const cx = crop.x + crop.w / 2, cy = crop.y + crop.h / 2;
