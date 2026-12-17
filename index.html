@@ -100,7 +100,7 @@
       <ul id="deviceList" role="listbox" aria-label="Readers"></ul>
     </div>
   </div>
-  <span class="spec">4 greys · BMP for CrossPoint</span>
+  <span class="spec" id="deviceSpec">4 greys · BMP for CrossPoint</span>
   <span class="grow"></span>
   <span id="srcName" class="spec"></span>
   <button class="primary" id="openBtn">Open image…</button>
@@ -163,7 +163,7 @@
       <label class="check"><input type="checkbox" id="invert"> Invert</label>
     </div>
     <div class="group">
-      <h3>Reduce to 4 greys</h3>
+      <h3>Reduce to <span id="levelsN">4</span> greys</h3>
       <div class="seg" id="ditherSeg">
         <button data-v="atkinson" class="on">Atkinson</button>
         <button data-v="fs">Floyd–Steinberg</button>
@@ -178,7 +178,7 @@
       <div class="exportBtns">
         <button class="accent" id="dlBtn" disabled>Download BMP</button>
       </div>
-      <p class="hint" id="saveHint">Copy the .bmp into <b>/sleep</b> on the SD card (or save it as <b>/sleep.bmp</b> to always use that one). A <span id="sizeHint">552×768</span> file with only the 4 native greys is shown as-is: the reader does no scaling or dithering of its own.</p>
+      <p class="hint" id="saveHint">Copy the .bmp into <b>/sleep</b> on the SD card (or save it as <b>/sleep.bmp</b> to always use that one). <span id="formatHint"></span></p>
     </div>
     <div class="group about">
       <h3>About</h3>
@@ -196,6 +196,8 @@
 // Every device CrossPoint 2.1.0 builds for. Sizes (portrait) from freeink-sdk BoardConfig.h, panel greys
 // from each driver's imageGrayLevels(). All draw images with 4 levels; only size and how light the two
 // middle greys look differ. Unmeasured panels keep the SDK's even 85/170.
+// levels: 16 marks a panel CrossPoint draws sleep images on in 16 greys (8-bit grey data, ordered-dithered
+// by the firmware to 16 levels; values at multiples of 17 come through exactly). See GfxRendererGray16.cpp.
 const DEVICES = [
   { key: "x4",       group: "Xteink",       name: "X4",                w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
   { key: "x4pro",    group: "Xteink",       name: "X4 Pro",            w: 480, h: 800, greys: [0, 89, 204, 255] },  // SSD1677, measured
@@ -203,6 +205,7 @@ const DEVICES = [
   { key: "x3",       group: "Xteink",       name: "X3",                w: 528, h: 792, greys: [0, 85, 170, 255] },  // UC8253/UC8279
   { key: "eego",     group: "EEGO",         name: "A4",                w: 552, h: 768, greys: [0, 87, 168, 255] },  // UC8279C, measured
   { key: "metalio",  group: "Metalio",      name: "E-Ink 4",           w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
+  { key: "metalio4plus", group: "Metalio",  name: "E-Ink 4 Plus",      w: 684, h: 1216, levels: 16 },               // EPDiy, 16 greys
   { key: "picco",    group: "BOOX",         name: "Picco",             w: 480, h: 800, greys: [0, 92, 199, 255] },  // SSD2677, measured
   { key: "papermono",group: "M5Stack",      name: "Paper Mono",        w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
   { key: "sticky",   group: "Seeed Studio", name: "reTerminal Sticky", w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
@@ -213,8 +216,14 @@ const DEFAULT_DEVICE = "eego";
 const deviceByKey = (k) => DEVICES.find((d) => d.key === k);
 const fullName = (d) => `${d.group} ${d.name}`;
 let OW = 552, OH = 768, ASPECT = OW / OH;
-const FILE_GREYS = [0, 85, 170, 255];   // palette written to the BMP: the firmware's "native" levels
+const evenLevels = (n) => Array.from({ length: n }, (_, i) => Math.round(i * 255 / (n - 1)));
+let LEVELS = 4;                       // greys in the file
+let FILE_GREYS = evenLevels(4);       // palette written to the BMP: 0/85/170/255, or 0/17/…/255 for 16
 let PANEL_GREYS = deviceByKey(DEFAULT_DEVICE).greys;    // how the panel actually renders them (preview only)
+// 4 greys: a 4-bit BMP with a 4-entry palette (fits in 4 bits, and unlike 2-bit every OS opens it).
+// 16 greys: an 8-bit BMP with a 16-entry palette. CrossPoint's 16-grey sleep path reads 8-bit grey data;
+// a 4-bit file would also be converted, but 8-bit is the format it caches and draws directly.
+let BPP = 4;
 
 const $ = (id) => document.getElementById(id);
 const cropCanvas = $("cropCanvas"), outCanvas = $("outCanvas"), histCanvas = $("hist");
@@ -516,16 +525,17 @@ function unsharp(a, amt) {
   return o;
 }
 
-const q4 = (x) => { const q = Math.round(x / 85); return q < 0 ? 0 : q > 3 ? 3 : q; };
+// Nearest of the LEVELS evenly spaced greys, as a palette index.
+const quant = (x) => { const q = Math.round(x * (LEVELS - 1) / 255); return q < 0 ? 0 : q >= LEVELS ? LEVELS - 1 : q; };
 const BAYER8 = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,
   3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21];
 function dither(a, mode) {
   const n = OW * OH, idx = new Uint8Array(n);
-  if (mode === "none") { for (let i = 0; i < n; i++) idx[i] = q4(a[i]); return idx; }
+  if (mode === "none") { for (let i = 0; i < n; i++) idx[i] = quant(a[i]); return idx; }
   if (mode === "bayer") {
     for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
       const i = y * OW + x, t = (BAYER8[(y & 7) * 8 + (x & 7)] + 0.5) / 64 - 0.5;
-      let q = Math.round(a[i] / 85 + t); idx[i] = q < 0 ? 0 : q > 3 ? 3 : q;
+      let q = Math.round(a[i] * (LEVELS - 1) / 255 + t); idx[i] = q < 0 ? 0 : q >= LEVELS ? LEVELS - 1 : q;
     }
     return idx;
   }
@@ -536,7 +546,7 @@ function dither(a, mode) {
     const rev = mode === "fs" && (y & 1), dir = rev ? -1 : 1;
     for (let s = 0; s < OW; s++) {
       const x = rev ? OW - 1 - s : s, i = y * OW + x;
-      const q = q4(e[i]); idx[i] = q;
+      const q = quant(e[i]); idx[i] = q;
       const err = e[i] - FILE_GREYS[q];
       if (mode === "fs") {
         add(x + dir, y, err * 7 / 16); add(x - dir, y + 1, err * 3 / 16);
@@ -723,10 +733,16 @@ function setDevice(key) {
   if (location.hash.slice(1) !== d.key) history.replaceState(null, "", "#" + d.key);
   $("deviceName").textContent = fullName(d);
   $("deviceSize").textContent = `${d.w} × ${d.h}`;
-  OW = d.w; OH = d.h; ASPECT = OW / OH; PANEL_GREYS = d.greys;
+  OW = d.w; OH = d.h; ASPECT = OW / OH;
+  LEVELS = d.levels || 4; FILE_GREYS = evenLevels(LEVELS); PANEL_GREYS = d.greys || FILE_GREYS;
+  BPP = LEVELS > 4 ? 8 : 4;
+  $("deviceSpec").textContent = `${LEVELS} greys · ${BPP}-bit BMP for CrossPoint`;
+  $("levelsN").textContent = LEVELS;
+  $("formatHint").textContent = LEVELS > 4
+    ? `This ${OW}×${OH} file has 16 greys. CrossPoint shows all 16 when Sleep Screen Cover Filter is None; other filters reduce it to 4.`
+    : `A ${OW}×${OH} file with only the 4 native greys is shown as-is: the reader does no scaling or dithering of its own.`;
   outCanvas.width = OW; outCanvas.height = OH; work.width = OW; work.height = OH;
   outCanvas.style.setProperty("--ow", OW + "px"); outCanvas.style.setProperty("--oh", OH + "px");
-  $("sizeHint").textContent = `${OW}×${OH}`;
   updateSaveAs();
   document.title = `${fullName(d)} sleep wallpaper editor`;
   if (src && crop) {
@@ -817,7 +833,7 @@ setDevice([location.hash.slice(1), savedDevice].find((k) => k && deviceByKey(k))
 // ---------- Export ----------
 function encodeBmp(idx, bpp) {
   const rowBytes = (((OW * bpp) + 31) >> 5) * 4;
-  const palN = 4, off = 14 + 40 + palN * 4, size = off + rowBytes * OH;
+  const palN = FILE_GREYS.length, off = 14 + 40 + palN * 4, size = off + rowBytes * OH;
   const buf = new ArrayBuffer(size), dv = new DataView(buf), u = new Uint8Array(buf);
   u[0] = 0x42; u[1] = 0x4d;                 // "BM"
   dv.setUint32(2, size, true); dv.setUint32(10, off, true);
@@ -840,8 +856,6 @@ function encodeBmp(idx, bpp) {
   }
   return new Blob([buf], { type: "image/bmp" });
 }
-// Always a 4-bit BMP with a 4-entry palette: the 4 greys fit in 4 bits, and unlike 2-bit every OS opens it.
-const BPP = 4;
 const fileName = () => srcBaseName + ".bmp";
 function updateSaveAs() {
   if (!src) return;

@@ -25,7 +25,7 @@ Open an image (or drag & drop / paste) → crop → adjust levels → export a B
   Anything else is scaled, cropped/fitted (per the cover-mode setting), dithered on the device and cached.
 
 So the tool does the dithering itself and writes a BMP at the screen size with a 4-entry palette (0, 85, 170, 255).
-Always 4-bit (~190–210 KB): 4 greys fit in 4 bits, and unlike 2-bit BMP every OS can open it. The file is named after the source image.
+4-grey devices get a 4-bit file (~190–210 KB): 4 greys fit in 4 bits, and unlike 2-bit BMP every OS can open it. 16-grey devices get an 8-bit file (see below). The file is named after the source image.
 
 ## Devices (picker in the header, EEGO A4 is the default)
 
@@ -40,6 +40,7 @@ Sizes come from `freeink-sdk` `BoardConfig.h`, greys from each panel driver's `i
 | Xteink | X3 | 528 × 792 | 85 / 170 | UC8253 / UC8279, not measured |
 | EEGO | A4 | 552 × 768 | 87 / 168 | UC8279C, measured |
 | Metalio | E-Ink 4 | 480 × 800 | 85 / 170 | SSD1677, not measured |
+| Metalio | E-Ink 4 Plus | 684 × 1216 | **16 greys** | EPDiy parallel panel, see below |
 | BOOX | Picco | 480 × 800 | 92 / 199 | SSD2677, measured |
 | M5Stack | Paper Mono | 480 × 800 | 85 / 170 | SSD1677, not measured |
 | Seeed Studio | reTerminal Sticky | 480 × 800 | 85 / 170 | SSD1677, not measured |
@@ -47,6 +48,14 @@ Sizes come from `freeink-sdk` `BoardConfig.h`, greys from each panel driver's `i
 | OnePage | OnePage Reader | 480 × 800 | 85 / 170 | SSD1677, not measured |
 
 The file always uses 0/85/170/255; the middle greys only change the preview.
+
+### 16 greys (Metalio E-Ink 4 Plus)
+
+CrossPoint's support for the 4 Plus draws custom sleep images in 16 greys (`GfxRenderer::displayGray16Bitmap`).
+It needs real 8-bit grey data: a file that isn't screen-ready with the 4 native greys is converted once into an
+8-bit grey cache, then ordered-dithered to 16 levels at draw time. Greys at multiples of 17 (0, 17, … 255) land
+exactly on a level, so the tool dithers to those 16 itself and writes an **8-bit BMP with a 16-entry palette**
+(684 × 1216, ~810 KB). Only with **Sleep Screen Cover Filter: None**; other filters fall back to 4 tones.
 
 The picker is searchable (type a name or a size such as `480x800`). The chosen device is remembered,
 and a link with `#key` opens with that device, e.g. `#picco`, `#x4pro`, `#eego`.
@@ -60,5 +69,6 @@ and a link with `#key` opens with that device, e.g. `#picco`, `#x4pro`, `#eego`.
 - Contrast, sharpen, despeckle (median), invert.
 - Retouch brush (white/black) painted on the screen preview; strokes live in source space, so they follow later crops.
 - Dithering: Atkinson (same as the firmware), Floyd–Steinberg, ordered (Bayer 8×8), none.
-- Preview uses the chosen panel's grey levels; 1:1 zoom.
-- Export: one Download BMP button; the line above it shows the file name, size and KB.
+- Preview uses the chosen panel's grey levels (4, or 16 on the Metalio E-Ink 4 Plus); 1:1 zoom.
+- Export: one Download BMP button; the line above it shows the file name, size and KB. 4-bit BMP for 4-grey
+  devices, 8-bit BMP for 16-grey devices.
