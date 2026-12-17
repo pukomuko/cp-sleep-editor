@@ -1,6 +1,7 @@
 # CrossPoint sleep wallpaper editor
 
-Prepares sleep wallpapers for readers running CrossPoint (Xteink, EEGO, Metalio, BOOX Picco, M5Stack, Seeed, Waveshare, OnePage).
+Prepares sleep wallpapers for readers running CrossPoint (Xteink, EEGO, Metalio, BOOX Picco, M5Stack, Seeed, Waveshare, OnePage),
+and screensavers for Kindle, Kobo, BOOX (Android) and reMarkable.
 
 **Use it online:** https://pukomuko.github.io/cp-sleep-editor/
 
@@ -8,7 +9,8 @@ Prepares sleep wallpapers for readers running CrossPoint (Xteink, EEGO, Metalio,
 Open it directly (double-click), or serve it locally with `python3 -m http.server`.
 Pushing to `main` republishes the GitHub Pages site.
 
-Open an image (or drag & drop / paste) → crop → adjust levels → export a BMP → copy it to `/sleep` on the SD card.
+Open an image (or drag & drop / paste) → crop → adjust levels → export → copy it to the reader
+(`/sleep` on the SD card for CrossPoint; the Export panel says where for other readers).
 
 ![Sleep wallpaper editor](screenshot/Screenshot-2026-12-15.png)
 
@@ -60,6 +62,38 @@ exactly on a level, so the tool dithers to those 16 itself and writes an **8-bit
 The picker is searchable (type a name or a size such as `480x800`). The chosen device is remembered,
 and a link with `#key` opens with that device, e.g. `#picco`, `#x4pro`, `#eego`.
 
+## Other readers (PNG)
+
+These don't run CrossPoint. They all show 16 greys and read PNG, so the tool writes an **8-bit greyscale PNG**
+(colour type 0) at the screen size, dithered to 16 even greys (0, 17, … 255). Kindle screensaver hacks are known
+to choke on other PNG types. **Smooth** (in the dithering choices, PNG readers only) keeps all 256 greys and leaves the
+dithering to the reader.
+
+| Group | Devices | Portrait size | Where the file goes |
+|---|---|---|---|
+| Kindle | Kindle (2019–2024), Paperwhite 10th gen | 1072 × 1448 | screensaver hack folder (e.g. `linkss/screensavers/`) or KOReader: Screen → Sleep screen → Wallpaper |
+| Kindle | Paperwhite 11th gen | 1236 × 1648 | 〃 |
+| Kindle | Paperwhite 12th gen, Colorsoft, Oasis | 1264 × 1680 | 〃 |
+| Kindle | Scribe | 1860 × 2480 | 〃 |
+| Kobo | Nia | 758 × 1024 | `.kobo/screensaver/` |
+| Kobo | Clara HD / 2E / BW / Colour | 1072 × 1448 | 〃 |
+| Kobo | Libra H2O / 2 / Colour | 1264 × 1680 | 〃 |
+| Kobo | Elipsa / Elipsa 2E | 1404 × 1872 | 〃 |
+| Kobo | Sage / Forma | 1440 × 1920 | 〃 |
+| BOOX | Palma / Palma 2 | 824 × 1648 | pick it as the screensaver in the BOOX settings |
+| BOOX | Go 6 | 1072 × 1448 | 〃 |
+| BOOX | Go 7 / Leaf 3 / Page | 1264 × 1680 | 〃 |
+| BOOX | Note Air / Go 10.3 | 1404 × 1872 | 〃 |
+| reMarkable | Paper Pro Move | 954 × 1696 | replace `suspended.png` over SSH |
+| reMarkable | reMarkable 2 | 1404 × 1872 | 〃 |
+| reMarkable | Paper Pro | 1620 × 2160 | 〃 |
+
+Sizes are from third-party guides, not the makers' documentation.
+
+**Metalio E-Ink 4 Plus** also gets a second **Download PNG** button for Metalio's own firmware
+([CloudZao/Metalio-E-INK4-Plus](https://github.com/CloudZao/Metalio-E-INK4-Plus), not CrossPoint): it reads PNG or
+JPEG (no BMP) from `metalio/e-ink/wallpaper/` on the SD card and converts them to 8-bit grey itself.
+
 ## Features
 - Device picker: searchable, grouped by maker; sets the export size and the preview greys. Switching keeps the frame's centre.
 - Crop frame locked to the screen ratio: move, resize from corners, scroll to zoom, draw a new frame,
@@ -69,6 +103,10 @@ and a link with `#key` opens with that device, e.g. `#picco`, `#x4pro`, `#eego`.
 - Contrast, sharpen, despeckle (median), invert.
 - Retouch brush (white/black) painted on the screen preview; strokes live in source space, so they follow later crops.
 - Dithering: Atkinson (same as the firmware), Floyd–Steinberg, ordered (Bayer 8×8), none.
-- Preview uses the chosen panel's grey levels (4, or 16 on the Metalio E-Ink 4 Plus); 1:1 zoom.
-- Export: one Download BMP button; the line above it shows the file name, size and KB. 4-bit BMP for 4-grey
-  devices, 8-bit BMP for 16-grey devices.
+- Preview uses the chosen panel's grey levels (4, or 16 on the Metalio E-Ink 4 Plus and PNG readers);
+  1:1 zoom with drag to pan.
+- Resizable split between the crop and preview panes (drag the handle, double-click to reset; remembered).
+- Big screens stay responsive: while dragging the crop frame they preview with ordered dithering, then the
+  chosen method runs on release.
+- Export: one Download button; the line above it shows the file name and size. 4-bit BMP for 4-grey
+  CrossPoint devices, 8-bit BMP for the 4 Plus (plus an optional PNG), 8-bit greyscale PNG for other readers.
