@@ -5,7 +5,8 @@ and screensavers for Kindle, Kobo, BOOX (Android) and reMarkable.
 
 **Use it online:** https://pukomuko.github.io/cp-sleep-editor/
 
-`index.html` is a single file that runs entirely in the browser: no server, no uploads, no dependencies.
+`index.html` is a single file that runs entirely in the browser: your images never leave it, and there are no
+dependencies. Page views are counted with Cloudflare Web Analytics (no cookies).
 Open it directly (double-click), or serve it locally with `python3 -m http.server`.
 Pushing to `main` republishes the GitHub Pages site.
 
