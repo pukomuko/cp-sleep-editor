@@ -45,10 +45,23 @@
   #outWrap.actual { align-items: flex-start; justify-content: flex-start; }
   #outWrap.actual #outCanvas { height: var(--oh); width: var(--ow); max-width: none; max-height: none; margin: auto; }
   .devicePick { position: relative; }
-  .devicePick select { appearance: none; -webkit-appearance: none; font-size: 15px; font-weight: 500; min-width: 300px;
-    padding: 8px 38px 8px 14px; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--panel); cursor: pointer; }
-  .devicePick::after { content: ""; position: absolute; right: 15px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
-    border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: rotate(45deg); pointer-events: none; }
+  #deviceBtn { display: flex; align-items: baseline; gap: 10px; min-width: 300px; font-size: 15px; font-weight: 500;
+    padding: 8px 38px 8px 14px; border: 1.5px solid var(--ink); border-radius: 9px; position: relative; text-align: left; }
+  #deviceBtn::after { content: ""; position: absolute; right: 15px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
+    border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: rotate(45deg); }
+  #deviceBtn[aria-expanded=true]::after { margin-top: -2px; transform: rotate(-135deg); }
+  #deviceSize, .devOpt .size { color: var(--muted); font-size: 12px; font-family: ui-monospace, Menlo, monospace; font-weight: 400; }
+  #devicePop { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 340px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.16); overflow: hidden; }
+  #deviceSearch { display: block; width: calc(100% - 16px); margin: 8px; padding: 7px 10px; font-size: 14px; }
+  #deviceSearch:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+  #deviceList { list-style: none; margin: 0; padding: 0 0 6px; max-height: min(60vh, 460px); overflow-y: auto; }
+  #deviceList .grp { padding: 8px 14px 3px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .devOpt { display: flex; align-items: baseline; gap: 8px; padding: 6px 14px 6px 30px; cursor: pointer; position: relative; font-size: 14px; }
+  .devOpt .size { margin-left: auto; }
+  .devOpt.active { background: #eceae4; }
+  .devOpt[aria-selected=true]::before { content: "✓"; position: absolute; left: 12px; font-weight: 600; }
+  #deviceList .empty { padding: 10px 14px; color: var(--muted); font-size: 13px; }
   @media (max-width: 980px) { main { grid-template-columns: 1fr; } main > section.pane { height: 80vh; } aside.pane { overflow: visible; } }
   #outWrap.brush #outCanvas { cursor: none; }
   #brushRing { position: absolute; border: 1.5px solid var(--accent); border-radius: 50%; pointer-events: none; display: none; box-shadow: 0 0 0 1px rgba(255,255,255,.8); }
@@ -77,14 +90,16 @@
 <body>
 <header>
   <h1>Sleep wallpaper editor</h1>
-  <span class="devicePick"><select id="deviceSel" autocomplete="off" title="Reader to prepare the wallpaper for">
-    <option value="eego" selected>EEGO A4 · 552 × 768</option>
-    <option value="metalio">Metalio E-Ink 4 · 480 × 800</option>
-    <option value="x3">Xteink X3 · 528 × 792</option>
-    <option value="x4">Xteink X4 · 480 × 800</option>
-    <option value="x4pro">Xteink X4 Pro · 480 × 800</option>
-    <option value="picco">BOOX Picco · 480 × 800</option>
-  </select></span>
+  <div class="devicePick" id="devicePick">
+    <button type="button" id="deviceBtn" aria-haspopup="listbox" aria-expanded="false" title="Reader to prepare the wallpaper for">
+      <span id="deviceName"></span><span id="deviceSize"></span>
+    </button>
+    <div id="devicePop" hidden>
+      <input type="text" id="deviceSearch" role="combobox" aria-expanded="true" aria-controls="deviceList" aria-autocomplete="list"
+        placeholder="Search readers…" autocomplete="off" spellcheck="false">
+      <ul id="deviceList" role="listbox" aria-label="Readers"></ul>
+    </div>
+  </div>
   <span class="spec">4 greys · BMP for CrossPoint</span>
   <span class="grow"></span>
   <span id="srcName" class="spec"></span>
@@ -178,19 +193,28 @@
 <script>
 "use strict";
 // ---- Device format (from CrossPoint firmware: lib/GfxRenderer/Bitmap.cpp, SleepActivity.cpp) ----
-// Screen sizes (portrait) and measured panel greys from CrossPoint 2.1.0 / freeink-sdk drivers.
-// Every one draws images with 4 levels; only size and how light the two middle greys look differ.
-const DEVICES = {
-  eego:    { name: "EEGO A4",        w: 552, h: 768, greys: [0, 87, 168, 255] },  // UC8279C, measured
-  metalio: { name: "Metalio E-Ink 4", w: 480, h: 800, greys: [0, 85, 170, 255] }, // SSD1677, not measured
-  x3:      { name: "Xteink X3",      w: 528, h: 792, greys: [0, 85, 170, 255] },  // UC8253/UC8279, not measured
-  x4:      { name: "Xteink X4",      w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677 (newer UC8179/UC8279 batches darker)
-  x4pro:   { name: "Xteink X4 Pro",  w: 480, h: 800, greys: [0, 89, 204, 255] },  // SSD1677, measured
-  picco:   { name: "BOOX Picco",     w: 480, h: 800, greys: [0, 92, 199, 255] },  // SSD2677, measured
-};
+// Every device CrossPoint 2.1.0 builds for. Sizes (portrait) from freeink-sdk BoardConfig.h, panel greys
+// from each driver's imageGrayLevels(). All draw images with 4 levels; only size and how light the two
+// middle greys look differ. Unmeasured panels keep the SDK's even 85/170.
+const DEVICES = [
+  { key: "x4",       group: "Xteink",       name: "X4",                w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
+  { key: "x4pro",    group: "Xteink",       name: "X4 Pro",            w: 480, h: 800, greys: [0, 89, 204, 255] },  // SSD1677, measured
+  { key: "x4classic",group: "Xteink",       name: "X4 Classic",        w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
+  { key: "x3",       group: "Xteink",       name: "X3",                w: 528, h: 792, greys: [0, 85, 170, 255] },  // UC8253/UC8279
+  { key: "eego",     group: "EEGO",         name: "A4",                w: 552, h: 768, greys: [0, 87, 168, 255] },  // UC8279C, measured
+  { key: "metalio",  group: "Metalio",      name: "E-Ink 4",           w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
+  { key: "picco",    group: "BOOX",         name: "Picco",             w: 480, h: 800, greys: [0, 92, 199, 255] },  // SSD2677, measured
+  { key: "papermono",group: "M5Stack",      name: "Paper Mono",        w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
+  { key: "sticky",   group: "Seeed Studio", name: "reTerminal Sticky", w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
+  { key: "ws397",    group: "Waveshare",    name: "ESP32-S3 e-Paper 3.97″", w: 480, h: 800, greys: [0, 85, 170, 255] }, // SSD1677
+  { key: "onepage",  group: "OnePage",      name: "OnePage Reader",    w: 480, h: 800, greys: [0, 85, 170, 255] },  // SSD1677
+];
+const DEFAULT_DEVICE = "eego";
+const deviceByKey = (k) => DEVICES.find((d) => d.key === k);
+const fullName = (d) => `${d.group} ${d.name}`;
 let OW = 552, OH = 768, ASPECT = OW / OH;
 const FILE_GREYS = [0, 85, 170, 255];   // palette written to the BMP: the firmware's "native" levels
-let PANEL_GREYS = DEVICES.eego.greys;    // how the panel actually renders them (preview only)
+let PANEL_GREYS = deviceByKey(DEFAULT_DEVICE).greys;    // how the panel actually renders them (preview only)
 
 const $ = (id) => document.getElementById(id);
 const cropCanvas = $("cropCanvas"), outCanvas = $("outCanvas"), histCanvas = $("hist");
@@ -383,7 +407,7 @@ cropCanvas.addEventListener("wheel", (e) => {
 }, { passive: false });
 let wheelTimer = 0;
 document.addEventListener("keydown", (e) => {
-  if (!src || e.target.matches("input[type=text], select")) return;
+  if (!src || e.target.matches("input[type=text], select") || e.target.closest("#devicePick")) return;
   const step = (e.shiftKey ? 10 : 1) * crop.w / OW; // nudge in screen pixels
   const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
   if (d) { e.preventDefault(); crop.x += d[0]; crop.y += d[1]; cropChanged(); }
@@ -691,24 +715,104 @@ function paint(a, b) {
 }
 
 // ---------- Device ----------
+let deviceKey = null;
 function setDevice(key) {
-  const d = DEVICES[key];
+  const d = deviceByKey(key) || deviceByKey(DEFAULT_DEVICE);
+  deviceKey = d.key;
+  try { localStorage.setItem("device", d.key); } catch {}
+  if (location.hash.slice(1) !== d.key) history.replaceState(null, "", "#" + d.key);
+  $("deviceName").textContent = fullName(d);
+  $("deviceSize").textContent = `${d.w} × ${d.h}`;
   OW = d.w; OH = d.h; ASPECT = OW / OH; PANEL_GREYS = d.greys;
   outCanvas.width = OW; outCanvas.height = OH; work.width = OW; work.height = OH;
   outCanvas.style.setProperty("--ow", OW + "px"); outCanvas.style.setProperty("--oh", OH + "px");
   $("sizeHint").textContent = `${OW}×${OH}`;
   updateSaveAs();
-  document.title = `${d.name} sleep wallpaper editor`;
+  document.title = `${fullName(d)} sleep wallpaper editor`;
   if (src && crop) {
     // keep the centre and fit the new screen shape inside the old frame (no new padding)
     const cx = crop.x + crop.w / 2, cy = crop.y + crop.h / 2;
     const w = crop.w / crop.h > ASPECT ? crop.h * ASPECT : crop.w, h = w / ASPECT;
     crop = { x: cx - w / 2, y: cy - h / 2, w, h };
     fitView(); cropChanged();
-  }
+  } else if (src) { paramsChanged(); }
 }
-$("deviceSel").onchange = (e) => setDevice(e.target.value);
-setDevice($("deviceSel").value);
+
+// Device picker: a button that opens a searchable list grouped by maker.
+const devBtn = $("deviceBtn"), devPop = $("devicePop"), devSearch = $("deviceSearch"), devList = $("deviceList");
+let devActive = null;   // key of the highlighted option
+const norm = (t) => t.toLowerCase().replace(/[×x*]/g, "x").replace(/\s+/g, " ");
+function devMatches(d, q) {
+  const hay = norm(`${d.group} ${d.name} ${d.w}x${d.h} ${d.w} x ${d.h} ${d.key}`);
+  return norm(q).split(" ").filter(Boolean).every((w) => hay.includes(w));
+}
+function renderDeviceList() {
+  const q = devSearch.value.trim(), shown = DEVICES.filter((d) => devMatches(d, q));
+  devList.replaceChildren();
+  let group = null;
+  for (const d of shown) {
+    if (d.group !== group) {
+      group = d.group;
+      const g = document.createElement("li"); g.className = "grp"; g.setAttribute("role", "presentation"); g.textContent = group;
+      devList.append(g);
+    }
+    const li = document.createElement("li");
+    li.className = "devOpt"; li.id = "dev-" + d.key; li.dataset.key = d.key; li.setAttribute("role", "option");
+    li.setAttribute("aria-selected", d.key === deviceKey);
+    const n = document.createElement("span"); n.textContent = d.name;
+    const z = document.createElement("span"); z.className = "size"; z.textContent = `${d.w} × ${d.h}`;
+    li.append(n, z); devList.append(li);
+  }
+  if (!shown.length) {
+    const e = document.createElement("li"); e.className = "empty"; e.setAttribute("role", "presentation"); e.textContent = "No matching reader";
+    devList.append(e);
+  }
+  if (!shown.some((d) => d.key === devActive)) devActive = shown.length ? (shown.find((d) => d.key === deviceKey) || shown[0]).key : null;
+  highlight(devActive);
+}
+function highlight(key) {
+  devActive = key;
+  devList.querySelectorAll(".devOpt").forEach((li) => li.classList.toggle("active", li.dataset.key === key));
+  const li = key && $("dev-" + key);
+  if (li) { devSearch.setAttribute("aria-activedescendant", li.id); li.scrollIntoView({ block: "nearest" }); }
+  else devSearch.removeAttribute("aria-activedescendant");
+}
+function openPicker() {
+  devPop.hidden = false; devBtn.setAttribute("aria-expanded", "true");
+  devSearch.value = ""; devActive = deviceKey; renderDeviceList(); devSearch.focus();
+}
+function closePicker(refocus) {
+  if (devPop.hidden) return;
+  devPop.hidden = true; devBtn.setAttribute("aria-expanded", "false");
+  if (refocus) devBtn.focus();
+}
+function pickDevice(key) { closePicker(true); if (key !== deviceKey) setDevice(key); }
+devBtn.onclick = () => (devPop.hidden ? openPicker() : closePicker());
+devBtn.onkeydown = (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); openPicker(); } };
+devSearch.oninput = renderDeviceList;
+devSearch.onkeydown = (e) => {
+  const keys = [...devList.querySelectorAll(".devOpt")].map((li) => li.dataset.key);
+  const i = keys.indexOf(devActive);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (keys.length) highlight(keys[(i + (e.key === "ArrowDown" ? 1 : -1) + keys.length) % keys.length]);
+  } else if (e.key === "Home" || e.key === "End") {
+    if (keys.length) { e.preventDefault(); highlight(keys[e.key === "Home" ? 0 : keys.length - 1]); }
+  } else if (e.key === "Enter") {
+    e.preventDefault(); if (devActive) pickDevice(devActive);
+  } else if (e.key === "Escape") {
+    e.preventDefault(); e.stopPropagation(); closePicker(true);
+  } else if (e.key === "Tab") closePicker();
+};
+devList.onmousemove = (e) => { const li = e.target.closest(".devOpt"); if (li && li.dataset.key !== devActive) highlight(li.dataset.key); };
+devList.onmousedown = (e) => e.preventDefault();   // keep focus in the search box
+devList.onclick = (e) => { const li = e.target.closest(".devOpt"); if (li) pickDevice(li.dataset.key); };
+document.addEventListener("pointerdown", (e) => { if (!$("devicePick").contains(e.target)) closePicker(); });
+window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (deviceByKey(k) && k !== deviceKey) setDevice(k); });
+
+let savedDevice = null;
+try { savedDevice = localStorage.getItem("device"); } catch {}
+setDevice([location.hash.slice(1), savedDevice].find((k) => k && deviceByKey(k)) || DEFAULT_DEVICE);
 
 // ---------- Export ----------
 function encodeBmp(idx, bpp) {

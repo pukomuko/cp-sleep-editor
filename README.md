@@ -1,6 +1,6 @@
 # CrossPoint sleep wallpaper editor
 
-Prepares sleep wallpapers for small CrossPoint readers (EEGO A4, Metalio, Xteink X3/X4/X4 Pro, BOOX Picco).
+Prepares sleep wallpapers for readers running CrossPoint (Xteink, EEGO, Metalio, BOOX Picco, M5Stack, Seeed, Waveshare, OnePage).
 
 **Use it online:** https://pukomuko.github.io/cp-sleep-editor/
 
@@ -29,21 +29,30 @@ Always 4-bit (~190–210 KB): 4 greys fit in 4 bits, and unlike 2-bit BMP every 
 
 ## Devices (picker in the header, EEGO A4 is the default)
 
-All of these draw sleep images with 4 greys in CrossPoint 2.1.0; only the size and the panel's real greys differ.
+Every device CrossPoint 2.1.0 builds for. All draw sleep images with 4 greys; only the size and the panel's real greys differ.
+Sizes come from `freeink-sdk` `BoardConfig.h`, greys from each panel driver's `imageGrayLevels()`.
 
-| Device | Portrait size | Middle greys on the panel | Source |
-|---|---|---|---|
-| EEGO A4 | 552 × 768 | 87 / 168 | UC8279C, measured |
-| Metalio E-Ink 4 | 480 × 800 | 85 / 170 | SSD1677, not measured |
-| Xteink X3 | 528 × 792 | 85 / 170 | UC8253 / UC8279, not measured |
-| Xteink X4 | 480 × 800 | 85 / 170 | SSD1677 (newer UC8179 batches 60/179, UC8279 43/125) |
-| Xteink X4 Pro | 480 × 800 | 89 / 204 | SSD1677, measured (UC8179/UC8279 batches as above) |
-| BOOX Picco | 480 × 800 | 92 / 199 | SSD2677, measured |
+| Group | Device | Portrait size | Middle greys on the panel | Panel |
+|---|---|---|---|---|
+| Xteink | X4 | 480 × 800 | 85 / 170 | SSD1677, not measured (newer UC8179 batches 60/179, UC8279 43/125) |
+| Xteink | X4 Pro | 480 × 800 | 89 / 204 | SSD1677, measured |
+| Xteink | X4 Classic | 480 × 800 | 85 / 170 | SSD1677, not measured |
+| Xteink | X3 | 528 × 792 | 85 / 170 | UC8253 / UC8279, not measured |
+| EEGO | A4 | 552 × 768 | 87 / 168 | UC8279C, measured |
+| Metalio | E-Ink 4 | 480 × 800 | 85 / 170 | SSD1677, not measured |
+| BOOX | Picco | 480 × 800 | 92 / 199 | SSD2677, measured |
+| M5Stack | Paper Mono | 480 × 800 | 85 / 170 | SSD1677, not measured |
+| Seeed Studio | reTerminal Sticky | 480 × 800 | 85 / 170 | SSD1677, not measured |
+| Waveshare | ESP32-S3 e-Paper 3.97″ | 480 × 800 | 85 / 170 | SSD1677, not measured |
+| OnePage | OnePage Reader | 480 × 800 | 85 / 170 | SSD1677, not measured |
 
 The file always uses 0/85/170/255; the middle greys only change the preview.
 
+The picker is searchable (type a name or a size such as `480x800`). The chosen device is remembered,
+and a link with `#key` opens with that device, e.g. `#picco`, `#x4pro`, `#eego`.
+
 ## Features
-- Device picker: sets the export size and the preview greys. Switching keeps the frame's centre.
+- Device picker: searchable, grouped by maker; sets the export size and the preview greys. Switching keeps the frame's centre.
 - Crop frame locked to the screen ratio: move, resize from corners, scroll to zoom, draw a new frame,
   Fill / Fit / Centre, rotate and mirror. The frame can go past the image edge (white or black padding).
 - Levels (black point, white point, midtones) with a histogram of the cropped area, plus Auto.
