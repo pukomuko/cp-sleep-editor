@@ -907,7 +907,8 @@ function renderDeviceList() {
     const box = document.createElement("div"); box.className = "col"; box.setAttribute("role", "group"); box.setAttribute("aria-label", col.title);
     const head = document.createElement("div"); head.className = "colHead"; head.setAttribute("role", "presentation");
     const note = document.createElement("span"); note.textContent = col.note;
-    head.append(col.title, note); box.append(head);
+    // A text node, not a plain string: some Safari extensions wrap append() and crash on strings.
+    head.append(document.createTextNode(col.title), note); box.append(head);
     let group = null;
     for (const d of items) {
       if (d.group !== group) {
